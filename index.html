@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PropertiKu - Jual Beli Properti</title>
+    <!-- Memuat Tailwind CSS CDN untuk styling modern dan responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* CSS Tambahan */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Style untuk kartu properti */
+        .card {
+            transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+            cursor: pointer;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        /* Style untuk penanganan rasio video */
+        .aspect-video {
+            aspect-ratio: 16 / 9;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col bg-gray-50">
+
+    <!-- Header / Navbar -->
+    <header class="bg-teal-700 text-white shadow-xl sticky top-0 z-10">
+        <div class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <h1 class="text-3xl font-extrabold tracking-wider cursor-pointer" onclick="navigateTo('list')">PropertiKu
+            </h1>
+            <nav class="space-x-6 hidden md:flex">
+                <a href="#" onclick="navigateTo('list')"
+                    class="hover:text-teal-300 transition duration-150 font-medium text-lg">Beranda</a>
+                <a href="#" class="hover:text-teal-300 transition duration-150 font-medium text-lg">Tentang Kami</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content (Container untuk List atau Detail) -->
+    <main class="flex-grow container mx-auto px-6 py-12">
+
+        <!-- 1. Halaman Daftar Properti (List View) -->
+        <section id="list-view" class="block">
+            <div class="text-center mb-14 bg-white p-8 rounded-xl shadow-lg">
+                <h2 class="text-5xl font-extrabold text-gray-900 mb-3">Temukan Properti Impian Anda</h2>
+                <p class="text-gray-600 text-xl">Pilihan terbaik untuk investasi dan hunian di lokasi premium.</p>
+            </div>
+
+            <h3 class="text-3xl font-bold text-gray-800 mb-8 border-b-4 border-teal-500 inline-block pb-1">Properti
+                Terbaru</h3>
+
+            <div id="properti-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+                <p id="loading-list"
+                    class="col-span-full text-center text-2xl text-teal-600 font-semibold p-10 bg-white rounded-xl shadow-md">
+                    Memuat data properti...</p>
+            </div>
+        </section>
+
+        <!-- 2. Halaman Detail Properti (Detail View) -->
+        <section id="detail-view" class="hidden">
+            <button onclick="navigateTo('list')"
+                class="text-teal-600 hover:text-teal-800 mb-6 flex items-center font-medium">
+                <!-- Ikon Panah Kiri -->
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                    class="lucide lucide-arrow-left mr-2">
+                    <path d="m12 19-7-7 7-7" />
+                    <path d="M19 12H5" />
+                </svg>
+                Kembali ke Daftar
+            </button>
+            <div id="detail-content">
+                <p class="text-center text-2xl text-gray-500 p-10">Memuat detail...</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-white py-8 mt-auto">
+        <div class="container mx-auto px-6 text-center">
+            <p class="text-sm">&copy; 2025 PropertiKu. Hak Cipta Dilindungi.</p>
+            <p class="text-xs text-gray-400 mt-2">Aplikasi Demo Backend & Frontend Node.js + MySQL.</p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Aplikasi SPA -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const propertiContainer = document.getElementById('properti-container');
+            const detailContent = document.getElementById('detail-content');
+            const listView = document.getElementById('list-view');
+            const detailView = document.getElementById('detail-view');
+            const apiUrl = 'http://localhost:5000/api/properti';
+
+            // URL Placeholder jika data di DB kosong atau URL gambar/video rusak
+            const PLACEHOLDER_IMAGE = "https://placehold.co/1200x600/CCCCCC/666666/png?text=FOTO+BELUM+TERSEDIA";
+            const PLACEHOLDER_VIDEO = "https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=0"; // Rick Astley - Never Gonna Give You Up 
+
+            // Mock Galeri (Karena DB hanya menyimpan 1 gambar utama)
+            const MOCK_GALLERY = [
+                "https://placehold.co/800x600/00b28e/ffffff/png?text=Interior+Kamar+Tidur",
+                "https://placehold.co/800x600/00b28e/ffffff/png?text=Interior+Ruang+Tamu",
+                "https://placehold.co/800x600/00b28e/ffffff/png?text=Interior+Dapur",
+            ];
+
+            function formatRupiah(angka) {
+                if (angka === null || typeof angka === 'undefined' || isNaN(angka)) return 'Harga Tidak Tersedia';
+                return new Intl.NumberFormat('id-ID', {
+                    style: 'currency',
+                    currency: 'IDR',
+                    minimumFractionDigits: 0
+                }).format(angka);
+            }
+
+            // --- FUNGSI NAVIGASI (SPA) ---
+
+            window.navigateTo = (view, id = null) => {
+                if (view === 'list') {
+                    listView.classList.remove('hidden');
+                    detailView.classList.add('hidden');
+                } else if (view === 'detail' && id !== null) {
+                    listView.classList.add('hidden');
+                    detailView.classList.remove('hidden');
+                    fetchDetailProperti(id);
+                }
+            };
+
+            // --- RENDER FUNGSI ---
+
+            // Merender kartu di halaman daftar
+            function renderPropertiCard(properti) {
+                const judul = properti.judul || 'Judul Tidak Diketahui';
+                const harga = properti.harga;
+                const kamar = properti.jumlah_kamar || 'N/A';
+                const mandi = properti.jumlah_kamar_mandi || 'N/A';
+                const lokasi = `${properti.kota || 'Kota'}`;
+
+                // Menggunakan URL dari DB, fallback ke placeholder
+                const imageUrl = properti.url_gambar_utama || PLACEHOLDER_IMAGE;
+
+                return `
+                    <div class="card bg-white p-6 rounded-xl shadow-lg border-t-4 border-teal-500" onclick="navigateTo('detail', ${properti.id})">
+                        <!-- Gambar dari DB/URL -->
+                        <img src="${imageUrl}" onerror="this.onerror=null;this.src='${PLACEHOLDER_IMAGE}'" alt="Foto Properti" class="w-full h-40 object-cover rounded-lg mb-4">
+                        
+                        <h4 class="text-xl font-extrabold text-gray-900 mb-1 truncate">${judul}</h4>
+                        <p class="text-2xl font-extrabold text-red-600 mb-3">${formatRupiah(harga)}</p>
+                        
+                        <div class="flex justify-between text-sm text-gray-700">
+                            <span>🛌 ${kamar} Kamar</span>
+                            <span>🛁 ${mandi} Kamar Mandi</span>
+                        </div>
+                        
+                        <p class="mt-2 text-sm text-gray-500 flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-map-pin mr-2 text-teal-500"><path d="M12 18s-4-4-4-7a4 4 0 0 1 8 0c0 3-4 7-4 7z"/><circle cx="12" cy="11" r="1"/></svg>
+                            ${lokasi}
+                        </p>
+                        <button class="mt-4 inline-block bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300 w-full text-center shadow-md">Lihat Detail</button>
+                    </div>
+                `;
+            }
+
+            // Merender detail di halaman detail
+            function renderPropertiDetail(properti) {
+                const judul = properti.judul || 'Judul Tidak Diketahui';
+                const harga = properti.harga;
+                const kamar = properti.jumlah_kamar || 'N/A';
+                const mandi = properti.jumlah_kamar_mandi || 'N/A';
+                const LT = properti.luas_tanah || 'N/A';
+                const LB = properti.luas_bangunan || 'N/A';
+                const alamatLengkap = `${properti.alamat || 'Alamat Belum Tersedia'}, ${properti.kota || 'Kota'}, ${properti.provinsi || 'Provinsi'}`;
+                const deskripsiLengkap = properti.deskripsi || 'Deskripsi properti ini belum tersedia.';
+
+                // URL Media dari Database
+                const mainImageUrl = properti.url_gambar_utama || PLACEHOLDER_IMAGE;
+                // LOGIKA PENTING: Mengubah URL YouTube menjadi format embed yang didukung oleh iframe
+                // Jika URL video ada, dan tidak mengandung 'embed', coba ubah. Fallback ke placeholder.
+                let videoUrl = PLACEHOLDER_VIDEO;
+                if (properti.url_video) {
+                    if (properti.url_video.includes('embed')) {
+                        videoUrl = properti.url_video; // Sudah dalam format embed
+                    } else if (properti.url_video.includes('youtube.com/watch?v=')) {
+                        const videoId = properti.url_video.split('v=')[1].split('&')[0];
+                        videoUrl = `https://www.youtube.com/embed/${videoId}?autoplay=0`;
+                    } else if (properti.url_video.includes('youtu.be/')) {
+                        const videoId = properti.url_video.split('youtu.be/')[1].split('?')[0];
+                        videoUrl = `https://www.youtube.com/embed/${videoId}?autoplay=0`;
+                    }
+                }
+
+                // Menggunakan Mock Galeri
+                const galleryHtml = MOCK_GALLERY.map(imgUrl =>
+                    `<img src="${imgUrl}" alt="Foto Detail" class="w-full object-cover rounded-lg shadow-md hover:shadow-xl transition duration-300">`
+                ).join('');
+
+                return `
+                    <div class="bg-white p-8 rounded-xl shadow-2xl">
+                        <div class="md:flex md:space-x-8">
+                            <!-- Kolom Kiri: Gambar Utama dan Galeri -->
+                            <div class="md:w-2/3">
+                                <!-- Gambar Utama dari DB -->
+                                <img src="${mainImageUrl}" 
+                                     onerror="this.onerror=null;this.src='${PLACEHOLDER_IMAGE}'"
+                                     alt="Foto Utama Properti" 
+                                     class="w-full h-96 object-cover rounded-xl shadow-lg mb-6"/>
+                                
+                                <h4 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-2">Galeri Foto Tambahan (Mock)</h4>
+                                <div class="grid grid-cols-3 gap-4 mb-8">
+                                    ${galleryHtml}
+                                </div>
+                                
+                                <h4 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-2">Video Tour</h4>
+                                <!-- Video Player dari DB -->
+                                <div class="aspect-video mb-8">
+                                    <iframe class="w-full h-full rounded-xl shadow-lg" 
+                                            src="${videoUrl}" 
+                                            frameborder="0" 
+                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+                                            allowfullscreen>
+                                    </iframe>
+                                </div>
+                            </div>
+
+                            <!-- Kolom Kanan: Detail dan Harga -->
+                            <div class="md:w-1/3 mt-6 md:mt-0">
+                                <p class="text-sm font-semibold text-teal-600 mb-2">${properti.jenis || 'Jenis'}</p>
+                                <h2 class="text-4xl font-extrabold text-gray-900 mb-4">${judul}</h2>
+                                <p class="text-5xl font-extrabold text-red-700 mb-6">${formatRupiah(harga)}</p>
+
+                                <div class="bg-teal-50 p-6 rounded-lg mb-6 shadow-inner">
+                                    <h3 class="text-xl font-bold text-teal-800 mb-3">Spesifikasi Utama</h3>
+                                    <div class="space-y-2 text-gray-700">
+                                        <p>🛌 **Kamar Tidur:** ${kamar}</p>
+                                        <p>🛁 **Kamar Mandi:** ${mandi}</p>
+                                        <p>📏 **Luas Tanah (LT):** ${LT} m²</p>
+                                        <p>🏠 **Luas Bangunan (LB):** ${LB} m²</p>
+                                    </div>
+                                </div>
+                                
+                                <h3 class="text-xl font-bold text-gray-800 mb-3">Lokasi</h3>
+                                <p class="text-gray-600 mb-6">${alamatLengkap}</p>
+
+                                <button class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-lg shadow-lg">
+                                    Hubungi Penjual
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Deskripsi Penuh (Full Width) -->
+                        <div class="mt-10 border-t pt-8">
+                            <h3 class="text-3xl font-bold text-gray-800 mb-4">Deskripsi Lengkap</h3>
+                            <p class="text-gray-700 leading-relaxed whitespace-pre-wrap">${deskripsiLengkap}</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+
+            // --- FUNGSI FETCHING ---
+
+            async function fetchProperti() {
+                try {
+                    const response = await fetch(apiUrl);
+                    if (!response.ok) throw new Error(`Status Gagal: ${response.status}`);
+                    const data = await response.json();
+
+                    propertiContainer.innerHTML = '';
+
+                    if (data.length === 0) {
+                        propertiContainer.innerHTML = '<p class="col-span-full text-center text-xl text-gray-500 p-10 bg-white rounded-xl shadow-md">Saat ini belum ada properti yang tersedia. Silakan cek database MySQL Anda.</p>';
+                    } else {
+                        data.forEach(properti => {
+                            propertiContainer.innerHTML += renderPropertiCard(properti);
+                        });
+                    }
+
+                } catch (error) {
+                    console.error("Error fetching list properti:", error);
+                    propertiContainer.innerHTML = `
+                        <div class="col-span-full text-center text-xl text-red-700 p-10 bg-red-100 border-2 border-red-500 rounded-xl shadow-lg">
+                            ❌ Gagal memuat data properti. Pastikan server Express berjalan di http://localhost:5000.
+                        </div>
+                    `;
+                }
+            }
+
+            async function fetchDetailProperti(id) {
+                detailContent.innerHTML = '<p class="text-center text-2xl text-teal-600 p-10">Memuat detail properti...</p>';
+                try {
+                    const response = await fetch(`${apiUrl}/${id}`);
+                    if (!response.ok) throw new Error(`Properti ID ${id} tidak ditemukan (Status: ${response.status}).`);
+
+                    const properti = await response.json();
+
+                    detailContent.innerHTML = renderPropertiDetail(properti);
+
+                } catch (error) {
+                    console.error(`Error fetching detail properti ID ${id}:`, error);
+                    detailContent.innerHTML = `
+                        <div class="text-center text-2xl text-red-700 p-10 bg-red-100 border-2 border-red-500 rounded-xl shadow-lg">
+                            ❌ ${error.message}
+                            <p class="text-lg mt-3">Pastikan server berjalan dan API /api/properti/${id} tersedia.</p>
+                        </div>
+                    `;
+                }
+            }
+
+            fetchProperti();
+        });
+    </script>
+</body>
+
+</html>
